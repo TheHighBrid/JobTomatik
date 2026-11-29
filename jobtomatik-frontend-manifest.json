@@ -2,9 +2,9 @@
   "artifact_type": "jobtomatik-static-frontend",
   "build_api_url": "http://127.0.0.1:8010",
   "build_platform": "linux-arm64-ci",
-  "built_at": "2026-10-22T01:11:42+00:00",
+  "built_at": "2026-11-29T17:34:19+00:00",
   "dist_tree_sha256": "953dbbe4cee2f07709786ee6cc40a72d5dece9d8089623aa674328ff13854533",
   "package_lock_sha256": "67f100cf250b27851bed8425168fdf54c2f65967b6ecbf51baf37349589f8390",
-  "revision": "1e5172241d7ccd425d75bc50397d30702fef6e98",
+  "revision": "f563ab4df137e347081be776a933f6a1c977b42d",
   "version": 1
 }
