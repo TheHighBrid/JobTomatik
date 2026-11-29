@@ -208,6 +208,9 @@ async def create_answer_policy(
         confidence=data.confidence,
         source_metadata=dict(data.source_metadata or {}),
         expires_at=data.expires_at,
+        locale=data.locale,
+        aliases=data.aliases,
+        source_fact_ids=data.source_fact_ids,
         consent_metadata=_consent_metadata(
             confirmed=data.confirmed,
             allow_autofill=data.allow_autofill,
@@ -259,6 +262,9 @@ async def update_answer_policy(
         "confidence",
         "source_metadata",
         "expires_at",
+        "locale",
+        "aliases",
+        "source_fact_ids",
     }
     material_changed = any(field in updates for field in material_fields)
 
@@ -282,6 +288,14 @@ async def update_answer_policy(
         policy.provenance = updates.pop("provenance").value
     if "source_metadata" in updates:
         policy.source_metadata = dict(updates.pop("source_metadata") or {})
+    if "locale" in updates:
+        policy.locale = updates.pop("locale")
+    if "aliases" in updates:
+        policy.aliases = updates.pop("aliases")
+    if "source_fact_ids" in updates:
+        policy.source_fact_ids = updates.pop("source_fact_ids")
+    if "expires_at" in updates:
+        policy.expires_at = updates.pop("expires_at")
 
     confirmed = updates.pop("confirmed", None)
     allow_autofill_was_set = "allow_autofill" in updates
@@ -409,6 +423,9 @@ async def bulk_upsert_answer_policies(
             policy.confidence = item.confidence
             policy.source_metadata = dict(item.source_metadata or {})
             policy.expires_at = item.expires_at
+            policy.locale = item.locale
+            policy.aliases = item.aliases
+            policy.source_fact_ids = item.source_fact_ids
             policy.consent_metadata = _consent_metadata(
                 confirmed=item.confirmed,
                 allow_autofill=item.allow_autofill,
@@ -419,32 +436,35 @@ async def bulk_upsert_answer_policies(
         else:
             created += 1
             policy = ApplicantAnswerPolicy(
-                user_id=current_user.id,
-                canonical_key=item.canonical_key,
-                category=category,
-                sensitivity=sensitivity,
-                mode=mode,
-                encrypted_value=encrypt_policy_value(item.answer_value),
-                encrypted_label=encrypt_policy_value(item.answer_label),
-                encrypted_fallbacks=encrypt_policy_fallbacks(fallback_answers),
-                match_phrases=match_phrases,
-                scope=scope,
-                scope_value=scope_value,
+            user_id=current_user.id,
+            canonical_key=item.canonical_key,
+            category=category,
+            sensitivity=sensitivity,
+            mode=mode,
+            encrypted_value=encrypt_policy_value(item.answer_value),
+            encrypted_label=encrypt_policy_value(item.answer_label),
+            encrypted_fallbacks=encrypt_policy_fallbacks(fallback_answers),
+            match_phrases=match_phrases,
+            scope=scope,
+            scope_value=scope_value,
+            allow_autofill=item.allow_autofill,
+            is_active=item.is_active,
+            confirmed_at=datetime.utcnow() if item.confirmed else None,
+            provenance=provenance,
+            confidence=item.confidence,
+            source_metadata=dict(item.source_metadata or {}),
+            expires_at=item.expires_at,
+            locale=item.locale,
+            aliases=item.aliases,
+            source_fact_ids=item.source_fact_ids,
+            consent_metadata=_consent_metadata(
+                confirmed=item.confirmed,
                 allow_autofill=item.allow_autofill,
-                is_active=item.is_active,
-                confirmed_at=datetime.utcnow() if item.confirmed else None,
                 provenance=provenance,
                 confidence=item.confidence,
-                source_metadata=dict(item.source_metadata or {}),
-                expires_at=item.expires_at,
-                consent_metadata=_consent_metadata(
-                    confirmed=item.confirmed,
-                    allow_autofill=item.allow_autofill,
-                    provenance=provenance,
-                    confidence=item.confidence,
-                ),
-            )
-            db.add(policy)
+            ),
+        )
+        db.add(policy)
         saved.append(policy)
 
     try:

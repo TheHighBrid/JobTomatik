@@ -127,6 +127,7 @@ class Application(Base):
     salary_offered = Column(Integer)
     rejection_reason = Column(Text)
     automation_log = Column(JSON, default=list)
+    form_schema_hash = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -162,6 +163,12 @@ class Application(Base):
         back_populates="application",
         cascade="all, delete-orphan",
         order_by="ManualHandoffSession.created_at",
+    )
+    outcomes = relationship(
+        "ApplicationOutcome",
+        back_populates="application",
+        cascade="all, delete-orphan",
+        order_by="ApplicationOutcome.observed_at.desc()",
     )
 
 

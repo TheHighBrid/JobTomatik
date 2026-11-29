@@ -26,6 +26,9 @@ class AnswerPolicyCreate(BaseModel):
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     source_metadata: Dict[str, Any] = Field(default_factory=dict)
     expires_at: Optional[datetime] = None
+    locale: Optional[str] = Field(default=None, max_length=10)
+    aliases: Optional[Dict[str, str]] = None
+    source_fact_ids: Optional[List[str]] = None
 
 
 class AnswerPolicyUpdate(BaseModel):
@@ -43,6 +46,9 @@ class AnswerPolicyUpdate(BaseModel):
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     source_metadata: Optional[Dict[str, Any]] = None
     expires_at: Optional[datetime] = None
+    locale: Optional[str] = Field(default=None, max_length=10)
+    aliases: Optional[Dict[str, str]] = None
+    source_fact_ids: Optional[List[str]] = None
 
 
 class AnswerPolicyOut(BaseModel):
@@ -70,6 +76,10 @@ class AnswerPolicyOut(BaseModel):
     version: int
     created_at: datetime
     updated_at: Optional[datetime]
+    locale: Optional[str]
+    aliases: Optional[Dict[str, str]]
+    source_fact_ids: Optional[List[str]]
+    verified_at: Optional[datetime]
 
 
 class AnswerPolicyCatalogItem(BaseModel):

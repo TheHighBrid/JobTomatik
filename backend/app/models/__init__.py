@@ -8,6 +8,7 @@ from app.models.application import (
     ManualReviewTask,
     SubmissionEvidence,
 )
+from app.models.application_outcome import ApplicationOutcome
 from app.models.certification import (
     CertificationEvidence,
     ReleaseAuthorization,
@@ -15,6 +16,7 @@ from app.models.certification import (
     ShadowRunSession,
 )
 from app.models.evaluation import OpportunityEvaluation
+from app.models.failure_cluster import CircuitBreaker, CircuitBreakerState, FailureCluster
 from app.models.handoff import HandoffSessionEvent, ManualHandoffSession
 from app.models.intelligence import (
     AgentRun,
@@ -50,11 +52,15 @@ __all__ = [
     "FollowUp",
     "ManualReviewTask",
     "SubmissionEvidence",
+    "ApplicationOutcome",
     "CertificationEvidence",
     "ReleaseAuthorization",
     "ShadowRunSession",
     "ShadowRunCycle",
     "OpportunityEvaluation",
+    "FailureCluster",
+    "CircuitBreaker",
+    "CircuitBreakerState",
     "ManualHandoffSession",
     "HandoffSessionEvent",
     "CareerMemory",

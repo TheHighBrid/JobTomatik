@@ -1,0 +1,290 @@
+<!doctype html>
+<html>
+<body>
+  <!--
+    Phase 1 Exit Gate Test Fixtures
+    Covers: EN/FR aliases, negation, "prefer not to answer", ambiguous options,
+    stale/conflicting evidence, reactive fields, uploads, older records, concurrent workers,
+    interrupted submit.
+  -->
+
+  <!-- EN/FR bilingual form with negation and ambiguous options -->
+  <section id="bilingual-form" data-fixture="bilingual_fr_en">
+    <!-- French question with negation -->
+    <div class="field-wrapper" data-field="work_auth_fr">
+      <label>Êtes-vous légalement autorisé à travailler au Canada ?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="work_authorization" value="Oui" required>Oui</label>
+        <label><input type="radio" name="work_authorization" value="Non">Non</label>
+      </div>
+    </div>
+
+    <!-- English negation: "Will you require sponsorship?" -->
+    <div class="field-wrapper" data-field="sponsorship_en">
+      <label>Will you now or in the future require sponsorship for employment visa status?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="sponsorship" value="Yes" required>Yes</label>
+        <label><input type="radio" name="sponsorship" value="No">No</label>
+      </div>
+    </div>
+
+    <!-- French negation: "Aurez-vous besoin de parrainage ?" -->
+    <div class="field-wrapper" data-field="sponsorship_fr">
+      <label>Aurez-vous besoin de parrainage pour un visa de travail maintenant ou à l'avenir ?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="parrainage" value="Oui" required>Oui</label>
+        <label><input type="radio" name="parrainage" value="Non">Non</label>
+      </div>
+    </div>
+
+    <!-- Ambiguous "Prefer not to answer" option -->
+    <div class="field-wrapper" data-field="gender_identity">
+      <label>Gender Identity / Identité de genre</label>
+      <select name="gender_identity" required>
+        <option value="">Select / Sélectionner</option>
+        <option value="Male">Male / Homme</option>
+        <option value="Female">Female / Femme</option>
+        <option value="Non-binary">Non-binary / Non-binaire</option>
+        <option value="Prefer not to answer">Prefer not to answer / Préfère ne pas répondre</option>
+      </select>
+    </div>
+
+    <!-- Yes/No with "Prefer not to answer" -->
+    <div class="field-wrapper" data-field="voluntary_disclosure">
+      <label>Voluntary Self-Identification</label>
+      <div class="radio-group">
+        <label><input type="radio" name="voluntary" value="Yes" required>Yes</label>
+        <label><input type="radio" name="voluntary" value="No">No</label>
+        <label><input type="radio" name="voluntary" value="Prefer not to answer">Prefer not to answer</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reactive conditional fields -->
+  <section id="reactive-form" data-fixture="reactive_fields">
+    <!-- Country selector triggers province/state field -->
+    <div class="field-wrapper" data-field="country">
+      <label>Country</label>
+      <select name="country" id="country-select" required>
+        <option value="">Select</option>
+        <option value="CA">Canada</option>
+        <option value="US">United States</option>
+      </select>
+    </div>
+
+    <!-- Province field appears when Canada selected -->
+    <div class="field-wrapper" data-field="province" id="province-field" style="display:none;">
+      <label>Province</label>
+      <select name="province" required>
+        <option value="">Select</option>
+        <option value="ON">Ontario</option>
+        <option value="QC">Quebec</option>
+        <option value="BC">British Columbia</option>
+      </select>
+    </div>
+
+    <!-- State field appears when US selected -->
+    <div class="field-wrapper" data-field="state" id="state-field" style="display:none;">
+      <label>State</label>
+      <select name="state" required>
+        <option value="">Select</option>
+        <option value="CA">California</option>
+        <option value="NY">New York</option>
+      </select>
+    </div>
+
+    <!-- Remote work radio triggers equipment field -->
+    <div class="field-wrapper" data-field="remote_work">
+      <label>Do you have a suitable remote workspace?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="remote_work" value="Yes" required>Yes</label>
+        <label><input type="radio" name="remote_work" value="No">No</label>
+      </div>
+    </div>
+
+    <!-- Equipment field appears when remote_work = Yes -->
+    <div class="field-wrapper" data-field="remote_equipment" id="remote-equipment-field" style="display:none;">
+      <label>Do you have required internet, computer, headset?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="remote_equipment" value="Yes" required>Yes</label>
+        <label><input type="radio" name="remote_equipment" value="No">No</label>
+      </div>
+    </div>
+
+    <script>
+      // Simulated reactive behavior
+      document.getElementById('country-select').addEventListener('change', function() {
+        const provinceField = document.getElementById('province-field');
+        const stateField = document.getElementById('state-field');
+        if (this.value === 'CA') {
+          provinceField.style.display = 'block';
+          stateField.style.display = 'none';
+        } else if (this.value === 'US') {
+          stateField.style.display = 'block';
+          provinceField.style.display = 'none';
+        } else {
+          provinceField.style.display = 'none';
+          stateField.style.display = 'none';
+        }
+      });
+    </script>
+  </section>
+
+  <!-- File upload fields -->
+  <section id="upload-form" data-fixture="file_uploads">
+    <div class="field-wrapper" data-field="resume">
+      <label>Resume / CV</label>
+      <input type="file" name="resume" accept=".pdf,.doc,.docx" required>
+    </div>
+
+    <div class="field-wrapper" data-field="cover_letter">
+      <label>Cover Letter</label>
+      <input type="file" name="cover_letter" accept=".pdf,.doc,.docx">
+    </div>
+
+    <div class="field-wrapper" data-field="portfolio">
+      <label>Portfolio (optional)</label>
+      <input type="file" name="portfolio" accept=".pdf,.zip">
+    </div>
+
+    <div class="field-wrapper" data-field="certifications">
+      <label>Certifications</label>
+      <input type="file" name="certifications" accept=".pdf" multiple>
+    </div>
+  </section>
+
+  <!-- Stale/conflicting evidence simulation -->
+  <section id="stale-evidence" data-fixture="stale_evidence">
+    <!-- Question with old descriptor format (opaque card) -->
+    <div class="application-question card-field" data-case="stale-opaque">
+      <div class="question-label">Legacy opaque descriptor</div>
+      <div>
+        <input name="cards[legacy-uuid][field0]" required>
+      </div>
+    </div>
+
+    <!-- Question with missing descriptor -->
+    <div class="application-question card-field" data-case="missing-descriptor">
+      <div>
+        <input name="cards[missing-desc-uuid][field0]" required>
+      </div>
+    </div>
+
+    <!-- Conflicting options: same question, different option sets -->
+    <div class="field-wrapper" data-field="conflicting_v1">
+      <label>Years of experience (version 1)</label>
+      <select name="experience_v1" required>
+        <option value="">Select</option>
+        <option value="0-1">0-1 years</option>
+        <option value="2-3">2-3 years</option>
+        <option value="4-5">4-5 years</option>
+        <option value="5+">5+ years</option>
+      </select>
+    </div>
+
+    <div class="field-wrapper" data-field="conflicting_v2">
+      <label>Years of experience (version 2)</label>
+      <select name="experience_v2" required>
+        <option value="">Select</option>
+        <option value="entry">Entry level</option>
+        <option value="mid">Mid level</option>
+        <option value="senior">Senior</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Concurrent worker simulation: multiple tabs with same application -->
+  <section id="concurrent-form" data-fixture="concurrent_workers">
+    <div class="field-wrapper" data-field="concurrent_test">
+      <label>Concurrent test field</label>
+      <input type="text" name="concurrent_field" data-worker-id="1" required>
+    </div>
+
+    <div class="field-wrapper" data-field="concurrent_test_2">
+      <label>Concurrent test field 2</label>
+      <input type="text" name="concurrent_field_2" data-worker-id="2" required>
+    </div>
+  </section>
+
+  <!-- Interrupted submit: submit button with network delay -->
+  <section id="interrupted-submit" data-fixture="interrupted_submit">
+    <form id="interrupted-form" action="/submit" method="POST">
+      <div class="field-wrapper" data-field="interrupted_name">
+        <label>Full Name</label>
+        <input type="text" name="full_name" required>
+      </div>
+
+      <div class="field-wrapper" data-field="interrupted_email">
+        <label>Email</label>
+        <input type="email" name="email" required>
+      </div>
+
+      <button type="submit" id="interrupted-submit-btn" data-test="interrupted">
+        Submit Application
+      </button>
+    </form>
+
+    <script>
+      // Simulated network delay on submit
+      document.getElementById('interrupted-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('interrupted-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+        // Simulate timeout - in real test this would be a network delay
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.textContent = 'Submit Application';
+        }, 5000);
+      });
+    </script>
+  </section>
+
+  <!-- Boolean Yes/No with false default -->
+  <section id="boolean-false" data-fixture="boolean_false_default">
+    <div class="field-wrapper" data-field="boolean_false">
+      <label>Are you willing to relocate?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="relocate" value="Yes">Yes</label>
+        <label><input type="radio" name="relocate" value="No" checked>No</label>
+      </div>
+    </div>
+
+    <div class="field-wrapper" data-field="boolean_true">
+      <label>Do you have a valid driver's license?</label>
+      <div class="radio-group">
+        <label><input type="radio" name="license" value="Yes" checked>Yes</label>
+        <label><input type="radio" name="license" value="No">No</label>
+      </div>
+    </div>
+
+    <div class="field-wrapper" data-field="checkbox_false">
+      <label>Sign up for newsletter</label>
+      <input type="checkbox" name="newsletter" value="1">
+    </div>
+
+    <div class="field-wrapper" data-field="checkbox_true">
+      <label>I agree to terms</label>
+      <input type="checkbox" name="terms" value="1" checked required>
+    </div>
+  </section>
+
+  <!-- Date and number format validation -->
+  <section id="date-number-formats" data-fixture="date_number_formats">
+    <div class="field-wrapper" data-field="date_field">
+      <label>Available Start Date (YYYY-MM-DD)</label>
+      <input type="date" name="start_date" required>
+    </div>
+
+    <div class="field-wrapper" data-field="salary_field">
+      <label>Expected Annual Salary (CAD)</label>
+      <input type="number" name="salary" min="30000" max="200000" step="1000" required>
+    </div>
+
+    <div class="field-wrapper" data-field="hours_field">
+      <label>Hours per week</label>
+      <input type="number" name="hours_per_week" min="1" max="60" step="1" required>
+    </div>
+  </section>
+</body>
+</html>

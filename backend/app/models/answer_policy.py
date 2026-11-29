@@ -68,5 +68,9 @@ class ApplicantAnswerPolicy(Base):
     version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    locale = Column(String(10), nullable=True, index=True)
+    aliases = Column(JSON, nullable=True)
+    source_fact_ids = Column(JSON, nullable=True)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User", back_populates="answer_policies")

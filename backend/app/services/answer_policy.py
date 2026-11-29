@@ -264,6 +264,10 @@ def serialize_policy(policy: ApplicantAnswerPolicy) -> Dict[str, Any]:
         "version": policy.version or 1,
         "created_at": policy.created_at,
         "updated_at": policy.updated_at,
+        "locale": policy.locale,
+        "aliases": policy.aliases,
+        "source_fact_ids": policy.source_fact_ids,
+        "verified_at": policy.verified_at,
     }
 
 
