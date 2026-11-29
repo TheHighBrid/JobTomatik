@@ -43,6 +43,11 @@ def install_application_attempt_result_guard() -> None:
         application,
         result: Dict[str, Any],
     ) -> None:
+        if (result or {}).get("dry_run"):
+            # Dry runs simulate the browser without owning a live attempt checkpoint.
+            # They must not validate or persist attempt-bound submission evidence.
+            return
+
         expected_attempt = int(application.submission_attempt_count or 0)
         checked = claim_application_attempt_result(
             db,

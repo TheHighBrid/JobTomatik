@@ -30,6 +30,7 @@ from app.services.application_state import (
     transition_application_state,
 )
 from app.services.apply_resolver import resolve_application_method
+from app.services.application_integrity import submission_is_closed
 from app.services.cover_letter import generate_cover_letter
 from app.services.form_filler import fill_and_submit_application
 from app.services.handoff_integration import _attach_handoff_session
@@ -434,10 +435,7 @@ def submit_application_task(self, application_id: int, dry_run: bool = True):
             app.submission_idempotency_key = f"application:{app.user_id}:job:{app.job_id}"
 
         state = normalize_state(app.automation_state)
-        if not dry_run and state in {
-            ApplicationAutomationState.submitted.value,
-            ApplicationAutomationState.confirmed.value,
-        }:
+        if submission_is_closed(app):
             return {
                 "success": True,
                 "idempotent": True,
@@ -498,21 +496,22 @@ def submit_application_task(self, application_id: int, dry_run: bool = True):
             db.commit()
             return result
 
-        checkpoint_attempt = (app.submission_attempt_count or 0) + 1
-        transition_application_state(
-            db,
-            app,
-            ApplicationAutomationState.applying,
-            "application_attempt_started",
-            {"dry_run": dry_run, "attempt": checkpoint_attempt},
-        )
-        app.status = ApplicationStatus.applying
-        app.submission_attempt_count = checkpoint_attempt
-        app.last_submission_attempt_at = datetime.utcnow()
-        db.commit()
-        # This worker owns an attempt only after its checkpoint is durable. Keep
-        # the pre-commit value rather than re-reading an expired ORM attribute.
-        attempt_number = checkpoint_attempt
+        if not dry_run:
+            checkpoint_attempt = (app.submission_attempt_count or 0) + 1
+            transition_application_state(
+                db,
+                app,
+                ApplicationAutomationState.applying,
+                "application_attempt_started",
+                {"dry_run": dry_run, "attempt": checkpoint_attempt},
+            )
+            app.status = ApplicationStatus.applying
+            app.submission_attempt_count = checkpoint_attempt
+            app.last_submission_attempt_at = datetime.utcnow()
+            db.commit()
+            # This worker owns an attempt only after its checkpoint is durable. Keep
+            # the pre-commit value rather than re-reading an expired ORM attribute.
+            attempt_number = checkpoint_attempt
 
         raw = _ensure_application_method(job)
         method = raw.get("application_method", "manual")

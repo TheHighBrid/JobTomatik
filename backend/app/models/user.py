@@ -34,3 +34,21 @@ class User(Base):
         cascade="all, delete-orphan",
         order_by="ApplicantAnswerPolicy.category, ApplicantAnswerPolicy.canonical_key",
     )
+    application_outcomes = relationship(
+        "ApplicationOutcome",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="ApplicationOutcome.observed_at.desc()",
+    )
+    failure_clusters = relationship(
+        "FailureCluster",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="FailureCluster.last_seen.desc()",
+    )
+    circuit_breakers = relationship(
+        "CircuitBreaker",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="CircuitBreaker.adapter",
+    )
