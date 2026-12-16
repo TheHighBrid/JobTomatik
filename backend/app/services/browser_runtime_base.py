@@ -81,6 +81,38 @@ def _reserve_port() -> int:
     return port
 
 
+def _read_profile_cmdline(entry: Path) -> Optional[bytes]:
+    """Read a PID command line; empty means vanished, None means unknown."""
+    try:
+        return (entry / "cmdline").read_bytes()
+    except (FileNotFoundError, ProcessLookupError):
+        # Only a vanished PID is harmless; a missing cmdline for an existing
+        # PID leaves ownership unknown.
+        try:
+            entry.stat()
+        except (FileNotFoundError, ProcessLookupError):
+            return b""
+        except OSError:
+            return None
+        return None
+    except OSError:
+        return None
+
+
+def _matches_profile_argument(raw: bytes, expected: bytes) -> bool:
+    """Match a complete Chromium profile argument, not a path prefix."""
+    arguments = raw.split(b"\x00")
+    return any(
+        argument == b"--user-data-dir=" + expected
+        or (
+            argument == b"--user-data-dir"
+            and index + 1 < len(arguments)
+            and arguments[index + 1] == expected
+        )
+        for index, argument in enumerate(arguments)
+    ) and b"chrom" in raw.lower()
+
+
 def _owned_profile_processes(profile_dir: Path) -> Optional[list[int]]:
     """Return exact profile owners, or None when ownership cannot be determined."""
     expected = os.fsencode(profile_dir)
@@ -94,34 +126,10 @@ def _owned_profile_processes(profile_dir: Path) -> Optional[list[int]]:
     for entry in entries:
         if not entry.name.isdigit():
             continue
-        try:
-            raw = (entry / "cmdline").read_bytes()
-        except (FileNotFoundError, ProcessLookupError):
-            # Only a vanished PID is harmless; a missing cmdline for an existing
-            # PID leaves ownership unknown.
-            try:
-                entry.stat()
-            except (FileNotFoundError, ProcessLookupError):
-                continue
-            except OSError:
-                return None
+        raw = _read_profile_cmdline(entry)
+        if raw is None:
             return None
-        except OSError:
-            return None
-        if not raw:
-            continue
-        arguments = raw.split(b"\x00")
-        if not any(
-            argument == b"--user-data-dir=" + expected
-            or (
-                argument == b"--user-data-dir"
-                and index + 1 < len(arguments)
-                and arguments[index + 1] == expected
-            )
-            for index, argument in enumerate(arguments)
-        ):
-            continue
-        if b"chrom" not in raw.lower():
+        if not raw or not _matches_profile_argument(raw, expected):
             continue
         try:
             pid = int(entry.name)
