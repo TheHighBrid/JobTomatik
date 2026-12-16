@@ -1,4 +1,5 @@
-"""JT5 worker: execute a reserved attempt without approval or pilot gates.
+"""
+JT5 worker: execute a reserved attempt without approval or pilot gates.
 
 This task is intentionally separate from submit_application_task so the
 supervised_submission_integration wrapper never runs.
@@ -7,7 +8,6 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Any, Dict
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
@@ -38,6 +38,10 @@ from app.services.supervised_target_identity import (
     persisted_supervised_target_metadata,
     target_identity_hash,
 )
+from app.tasks.jt5_browser_evidence import (
+    _classify_browser_result,
+    normalize_jt5_browser_result,
+)
 from app.tasks.applications import (
     _profile_dict,
     _record_result_evidence,
@@ -45,167 +49,6 @@ from app.tasks.applications import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-_SUBMIT_LOG_ACTIONS = frozenset({
-    "ats_submit_clicked",
-    "submit clicked",
-    "submit_clicked",
-    "final_submit",
-})
-
-_PRE_BROWSER_ERRORS = frozenset({
-    "invalid or unsupported job url",
-    "placeholder url; manual application required",
-    "placeholder url; automatic application unavailable",
-    "playwright not installed",
-})
-
-
-def _log_actions(result: Dict[str, Any]) -> set[str]:
-    actions: set[str] = set()
-    for key in ("log", "step_log"):
-        for item in result.get(key) or []:
-            if isinstance(item, dict):
-                action = str(item.get("action") or "").strip().lower()
-                if action:
-                    actions.add(action)
-    return actions
-
-
-def _has_browser_activity(result: Dict[str, Any], actions: set[str]) -> bool:
-    """Return true only for evidence that the browser actually entered a flow.
-
-    The form filler initializes ``ats_adapter`` to ``generic`` before URL
-    validation and Playwright import, so that placeholder is not browser
-    activity evidence.
-    """
-    adapter = str(result.get("ats_adapter") or "").strip().lower()
-    runtime_adapter = str(result.get("adapter_name") or "").strip().lower()
-    evidence_fields = (
-        "handoff_snapshot",
-        "step_evidence",
-        "control_evidence",
-        "upload_evidence",
-        "validation_errors",
-        "confirmation_evidence",
-        "form_evidence",
-        "application_url",
-        "application_entry_method",
-        "final_url",
-        "steps_completed",
-    )
-    return bool(
-        actions
-        or result.get("log")
-        or result.get("step_log")
-        or (adapter and adapter != "generic")
-        or (runtime_adapter and runtime_adapter != "generic")
-        or result.get("submit_clicked") is True
-        or result.get("browser_started") is True
-        or result.get("submission_confirmed") is True
-        or result.get("submitted_at")
-        or result.get("fields_filled_count")
-        or result.get("fields_filled")
-        or result.get("screenshot")
-        or result.get("handoff_required")
-        or result.get("application_form_detected") is True
-        or result.get("ready_to_submit") is True
-        or any(result.get(key) for key in evidence_fields)
-    )
-
-
-def normalize_jt5_browser_result(result: Any) -> Dict[str, Any]:
-    """Map form_filler / ATS flow outputs onto the JT5 evidence contract.
-
-    Never invent confirmation. Only mark pre_submit_failure_verified when the
-    failure is provably before any final-submit attempt.
-    """
-    if not isinstance(result, dict):
-        return {
-            "success": False,
-            "error": "non_dict_browser_result",
-            "final_submit_attempted": None,
-            "pre_submit_failure_verified": False,
-        }
-
-    normalized = dict(result)
-    actions = _log_actions(normalized)
-    browser_activity = _has_browser_activity(normalized, actions)
-    submit_clicked = bool(normalized.get("submit_clicked"))
-    submit_from_log = bool(actions & _SUBMIT_LOG_ACTIONS)
-    final_action_evidence = bool(
-        submit_clicked
-        or submit_from_log
-        or normalized.get("submitted_at")
-        or normalized.get("submission_confirmed") is True
-    )
-
-    if "final_submit_attempted" not in normalized or normalized.get("final_submit_attempted") is None:
-        if final_action_evidence:
-            normalized["final_submit_attempted"] = True
-        elif normalized.get("submit_clicked") is False and not browser_activity:
-            normalized["final_submit_attempted"] = False
-        else:
-            # No explicit signal: treat as unknown until other evidence appears.
-            if not browser_activity:
-                normalized["final_submit_attempted"] = False
-            else:
-                normalized["final_submit_attempted"] = None
-    elif normalized.get("final_submit_attempted") is False and final_action_evidence:
-        # Positive final-action evidence overrides stale negative metadata.
-        normalized["final_submit_attempted"] = True
-
-    # Conflicting final-action evidence invalidates pre-submit proof.
-    if normalized.get("pre_submit_failure_verified") is True:
-        if (
-            submit_clicked
-            or submit_from_log
-            or normalized.get("final_submit_attempted") is not False
-            or browser_activity
-        ):
-            normalized["pre_submit_failure_verified"] = False
-        return normalized
-
-    error_text = str(normalized.get("error") or "").strip().lower()
-    pre_browser = error_text in _PRE_BROWSER_ERRORS
-    if (
-        normalized.get("success") is False
-        and normalized.get("final_submit_attempted") is False
-        and not submit_from_log
-        and pre_browser
-        and not browser_activity
-    ):
-        normalized["pre_submit_failure_verified"] = True
-    else:
-        normalized.setdefault("pre_submit_failure_verified", False)
-    return normalized
-
-
-def _classify_browser_result(result: Dict[str, Any]) -> str:
-    """Fail closed unless durable confirmation or explicit pre-submit proof exists.
-
-    A missing timestamp or an error message alone cannot establish that the
-    employer never received the final action.
-    """
-    normalized = normalize_jt5_browser_result(result)
-    if not isinstance(normalized, dict):
-        return "submission_uncertain"
-    evidence = normalized.get("confirmation_evidence") or []
-    if isinstance(evidence, dict):
-        evidence = [evidence]
-    if normalized.get("success") and any(
-        isinstance(item, dict) and bool(item.get("is_sufficient"))
-        for item in evidence
-    ):
-        return "confirmed"
-    if (
-        normalized.get("success") is False
-        and normalized.get("final_submit_attempted") is False
-        and normalized.get("pre_submit_failure_verified") is True
-    ):
-        return "failed_pre_submit"
-    return "submission_uncertain"
 
 
 def _retain_attempt_evidence(db, application, result, attempt_reference, *, late):
